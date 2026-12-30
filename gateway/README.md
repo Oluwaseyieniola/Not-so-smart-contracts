@@ -12,6 +12,18 @@ A separate Go application. The legacy blockchain prototype in `Complete_GO_Block
 - Creation, idempotency reservation, and audit event insertion occur in one database transaction.
 - Amounts are integer minor units, never floating-point values.
 
+## Local dashboard
+
+The Go API serves an embedded development dashboard at:
+
+`http://localhost:8080/`
+
+The dashboard includes API/database health indicators, merchant-key entry, payment-intent creation, and payment-intent retrieval. It uses the existing API endpoints; no separate frontend server or JavaScript build tool is required.
+
+For local testing, paste a development merchant API key into the dashboard. The key is held only in page memory and is not persisted in local storage, cookies, or sent to any service other than this gateway. Clear the key when finished. Do not use production credentials in this local dashboard.
+
+The dashboard creates payment-intent records only. It does not charge cards or move funds.
+
 ## Local setup
 
 From `gateway/`:
@@ -24,8 +36,10 @@ openssl rand -hex 32
 Put the generated value into `API_KEY_PEPPER` in `.env`. Do not commit `.env`.
 
 ```sh
-docker compose up --build
+docker compose up --build -d
 ```
+
+Open `http://localhost:8080/` in your browser.
 
 In another terminal, from `gateway/`, provision a development merchant:
 
