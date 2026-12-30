@@ -36,7 +36,13 @@ set +a
 MERCHANT_LEGAL_NAME="Example Trading LLC" MERCHANT_DISPLAY_NAME="Example Store" go run ./cmd/provision-merchant
 ```
 
-The CLI prints the merchant API key once. Save it in a password manager or secrets manager. Do not put it in source control or logs.
+The CLI creates the merchant in `pending` status and prints the API key once. For local development only, activate the merchant after provisioning:
+
+```sh
+docker compose exec db psql -U gateway -d gateway -c "UPDATE merchants SET status = 'active' WHERE display_name = 'Example Store';"
+```
+
+Save the key in a password manager or secrets manager. Do not put it in source control or logs. In a real onboarding workflow, only activate a merchant after the required KYB/KYC and provider eligibility checks.
 
 ## API examples
 
@@ -58,5 +64,11 @@ curl http://localhost:8080/v1/payment-intents/<PAYMENT_INTENT_ID> \
 ## Current boundary
 
 These endpoints create and retrieve payment records only. They do not charge cards, initiate bank transfers, create customer balances, or route live payments. Provider adapters, payment-method tokenisation, signed webhooks, state-transition rules, reconciliation, refunds, and disputes remain future work.
+
+If you already had the PostgreSQL volume running before migration `000002` was added, apply the new migration manually once:
+
+```sh
+docker compose exec -T db psql -U gateway -d gateway < migrations/000002_merchant_api_key_prefix_unique.sql
+```
 
 The local compose password is development-only. Use appropriately licensed PSP/acquirer/bank partners for actual payment processing. Obtain UAE legal/regulatory advice on the exact activity, contracts, fees, and licensing perimeter. Non-custodial architecture alone is not a regulatory exemption. Complete PCI DSS scope assessment, privacy review, threat modelling, independent penetration testing, and provider certification before production.
