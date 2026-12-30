@@ -16,7 +16,7 @@ import (
 )
 
 var (
-	currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
+	currencyPattern    = regexp.MustCompile(`^[A-Z]{3}$`)
 	idempotencyPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,255}$`)
 )
 
@@ -211,8 +211,8 @@ func (s *Server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO audit_events (merchant_id, actor_type, actor_id, action, resource_type, resource_id, correlation_id)
-		VALUES ($1, 'merchant', $1::text, 'payment_intent.created', 'payment_intent', $2, $3)
-	`, merchantID, result.ID, r.Header.Get("X-Request-ID"))
+		VALUES ($1, 'merchant', $4, 'payment_intent.created', 'payment_intent', $2, $3)
+	`, merchantID, result.ID, requestIDFromContext(r.Context()), merchantID)
 	if err != nil {
 		slog.Error("write payment-intent audit event", "error", err)
 		writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to create payment intent.")
