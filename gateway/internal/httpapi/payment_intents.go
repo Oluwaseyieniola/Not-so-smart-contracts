@@ -177,6 +177,7 @@ func (s *Server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var result paymentIntent
+	var resultMetadata []byte
 	err = tx.QueryRow(ctx, `
 		INSERT INTO payment_intents
 			(merchant_id, merchant_reference, amount_minor, currency, status, description, metadata)
@@ -185,7 +186,8 @@ func (s *Server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
 		          status, COALESCE(description, ''), metadata, created_at
 	`, merchantID, req.MerchantReference, req.AmountMinor, req.Currency, req.Description, string(metadata)).
 		Scan(&result.ID, &result.MerchantReference, &result.AmountMinor, &result.Currency,
-			&result.Status, &result.Description, &result.Metadata, &result.CreatedAt)
+			&result.Status, &result.Description, &resultMetadata, &result.CreatedAt)
+	result.Metadata = json.RawMessage(resultMetadata)
 	if err != nil {
 		slog.Error("insert payment intent", "error", err)
 		writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to create payment intent.")
@@ -240,13 +242,15 @@ type queryRower interface {
 
 func loadPaymentIntent(ctx context.Context, q queryRower, merchantID, intentID string) (paymentIntent, error) {
 	var result paymentIntent
+	var resultMetadata []byte
 	err := q.QueryRow(ctx, `
 		SELECT id::text, COALESCE(merchant_reference, ''), amount_minor, currency,
 		       status, COALESCE(description, ''), metadata, created_at
 		FROM payment_intents
 		WHERE merchant_id = $1 AND id::text = $2
 	`, merchantID, intentID).Scan(&result.ID, &result.MerchantReference, &result.AmountMinor,
-		&result.Currency, &result.Status, &result.Description, &result.Metadata, &result.CreatedAt)
+		&result.Currency, &result.Status, &result.Description, &resultMetadata, &result.CreatedAt)
+	result.Metadata = json.RawMessage(resultMetadata)
 	return result, err
 }
 
