@@ -43,7 +43,7 @@ func main() {
 	var merchantID string
 	err = tx.QueryRow(ctx, `
 		INSERT INTO merchants (legal_name, display_name, status, default_currency)
-		VALUES ($1, $2, 'active', 'AED')
+		VALUES ($1, $2, 'pending', 'AED')
 		RETURNING id::text
 	`, legalName, displayName).Scan(&merchantID)
 	if err != nil {
