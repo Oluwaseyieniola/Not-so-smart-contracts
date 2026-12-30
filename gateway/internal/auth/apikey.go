@@ -4,7 +4,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -19,7 +18,7 @@ func GenerateAPIKey(pepper string) (plain, prefix string, digest []byte, err err
 	if len(pepper) < 32 {
 		return "", "", nil, fmt.Errorf("API key pepper must contain at least 32 characters")
 	}
-	var prefixBytes [4]byte
+	var prefixBytes [8]byte
 	var secretBytes [32]byte
 	if _, err = rand.Read(prefixBytes[:]); err != nil {
 		return "", "", nil, fmt.Errorf("generate key prefix: %w", err)
@@ -28,7 +27,7 @@ func GenerateAPIKey(pepper string) (plain, prefix string, digest []byte, err err
 		return "", "", nil, fmt.Errorf("generate key secret: %w", err)
 	}
 	prefix = "cc_test_" + hex.EncodeToString(prefixBytes[:])
-	secret := base64.RawURLEncoding.EncodeToString(secretBytes[:])
+	secret := hex.EncodeToString(secretBytes[:])
 	plain = prefix + "_" + secret
 	digest = HashSecret(pepper, secret)
 	return plain, prefix, digest, nil
@@ -36,13 +35,13 @@ func GenerateAPIKey(pepper string) (plain, prefix string, digest []byte, err err
 
 func ParseAPIKey(plain string) (prefix, secret string, err error) {
 	parts := strings.Split(plain, "_")
-	if len(parts) != 4 || parts[0] != "cc" || parts[1] != "test" || len(parts[2]) != 8 || parts[3] == "" {
+	if len(parts) != 4 || parts[0] != "cc" || parts[1] != "test" || len(parts[2]) != 16 || len(parts[3]) != 64 {
 		return "", "", ErrInvalidAPIKey
 	}
 	if _, decodeErr := hex.DecodeString(parts[2]); decodeErr != nil {
 		return "", "", ErrInvalidAPIKey
 	}
-	if decoded, decodeErr := base64.RawURLEncoding.DecodeString(parts[3]); decodeErr != nil || len(decoded) != 32 {
+	if decoded, decodeErr := hex.DecodeString(parts[3]); decodeErr != nil || len(decoded) != 32 {
 		return "", "", ErrInvalidAPIKey
 	}
 	return strings.Join(parts[:3], "_"), parts[3], nil
