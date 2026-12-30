@@ -129,12 +129,14 @@ func (s *Server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
 		var previousHash []byte
 		var resourceID *string
 		var expiresAt time.Time
+		var responseStatus *int
+		var responseBody []byte
 		err = tx.QueryRow(ctx, `
-			SELECT request_hash, resource_id::text, expires_at
+			SELECT request_hash, resource_id::text, expires_at, response_status, response_body
 			FROM idempotency_records
 			WHERE merchant_id = $1 AND idempotency_key = $2
 			FOR UPDATE
-		`, merchantID, idempotencyKey).Scan(&previousHash, &resourceID, &expiresAt)
+		`, merchantID, idempotencyKey).Scan(&previousHash, &resourceID, &expiresAt, &responseStatus, &responseBody)
 		if err != nil {
 			slog.Error("read idempotency record", "error", err)
 			writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to create payment intent.")
@@ -149,10 +151,8 @@ func (s *Server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
 				writeAPIError(w, http.StatusConflict, "idempotency_in_progress", "A request with this Idempotency-Key is still being processed.")
 				return
 			}
-			result, err := loadPaymentIntent(ctx, tx, merchantID, *resourceID)
-			if err != nil {
-				slog.Error("load idempotent payment intent", "error", err)
-				writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to retrieve payment intent.")
+			if len(responseBody) == 0 || responseStatus == nil {
+				writeAPIError(w, http.StatusConflict, "idempotency_incomplete", "The stored idempotency response is incomplete; contact support.")
 				return
 			}
 			if err := tx.Commit(ctx); err != nil {
@@ -160,7 +160,7 @@ func (s *Server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
 				writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to retrieve payment intent.")
 				return
 			}
-			writeJSON(w, http.StatusOK, result)
+			writeJSON(w, *responseStatus, json.RawMessage(responseBody))
 			return
 		}
 		_, err = tx.Exec(ctx, `
@@ -193,10 +193,17 @@ func (s *Server) createPaymentIntent(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to create payment intent.")
 		return
 	}
+	responseBody, err := json.Marshal(result)
+	if err != nil {
+		slog.Error("marshal payment-intent response", "error", err)
+		writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to create payment intent.")
+		return
+	}
 	_, err = tx.Exec(ctx, `
-		UPDATE idempotency_records SET resource_id = $3, response_status = 201
+		UPDATE idempotency_records
+		SET resource_id = $3, response_status = 201, response_body = $4::jsonb
 		WHERE merchant_id = $1 AND idempotency_key = $2
-	`, merchantID, idempotencyKey, result.ID)
+	`, merchantID, idempotencyKey, result.ID, string(responseBody))
 	if err != nil {
 		slog.Error("complete idempotency record", "error", err)
 		writeAPIError(w, http.StatusInternalServerError, "internal_error", "Unable to create payment intent.")
