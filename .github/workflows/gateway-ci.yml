@@ -1,0 +1,24 @@
+name: Gateway CI
+on:
+  push:
+    branches: [main, "feat/**"]
+    paths: ["gateway/**", ".github/workflows/gateway-ci.yml"]
+  pull_request:
+    paths: ["gateway/**", ".github/workflows/gateway-ci.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.x"
+          cache: false
+      - run: go mod tidy
+      - run: go test ./...
+      - run: go vet ./...
