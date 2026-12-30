@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<title>Gateway Console</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#111c2e;--panel2:#16243a;--line:#26364e;--text:#edf3fc;--muted:#91a3bc;--accent:#71a7ff;--green:#35c58b;--red:#ff7d86;--amber:#f4c36a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1c3456 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1240px;margin:auto;padding:28px 24px 56px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}.brand{display:flex;align-items:center;gap:12px}.mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#79b4ff,#3973db);display:grid;place-items:center;color:#071324;font-weight:900;font-size:20px}.brand h1{font-size:18px;margin:0;letter-spacing:.01em}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}.env{border:1px solid #31533f;background:#102b25;color:#80e0b5;border-radius:999px;padding:6px 11px;font-size:12px}
+h2{font-size:16px;margin:0 0 14px}.muted{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}.panel{background:linear-gradient(180deg,rgba(22,36,58,.96),rgba(17,28,46,.98));border:1px solid var(--line);border-radius:16px;padding:19px;min-width:0;box-shadow:0 10px 32px #00000014}.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-6{grid-column:span 6}.span-4{grid-column:span 4}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.metric{padding:14px;border:1px solid var(--line);border-radius:12px;background:#0c1728}.metric small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}.metric strong{display:block;font-size:21px;margin-top:5px}.status{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#718198}.dot.ok{background:var(--green);box-shadow:0 0 0 4px #35c58b1c}.dot.bad{background:var(--red)}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.field{display:flex;flex-direction:column;gap:6px;margin:11px 0}.field label{font-size:12px;color:#b8c6d9}.field input,.field select,.field textarea{width:100%;border:1px solid #344762;border-radius:9px;background:#0b1627;color:var(--text);padding:10px 12px;outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #71a7ff20}.field textarea{min-height:72px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.btn{border:1px solid #3d5f8b;background:#244a7e;color:#fff;padding:9px 13px;border-radius:9px;font-weight:650}.btn:hover{filter:brightness(1.12)}.btn.secondary{background:#17283e;border-color:#344762;color:#dce8f8}.btn:disabled{opacity:.5;cursor:wait}.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.hint{font-size:11px;color:var(--muted);margin-top:7px}.result{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:#0a1423;padding:12px;min-height:52px;overflow:auto}.result pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#c8d8ee}.notice{font-size:12px;color:var(--muted);margin:0 0 10px}.notice strong{color:#f0c875}.keyline{display:flex;gap:8px}.keyline input{flex:1;min-width:0}.foot{margin-top:20px;text-align:center;color:#7387a3;font-size:11px}.hidden{display:none!important}
+@media(max-width:850px){.span-8,.span-6,.span-4{grid-column:span 12}.metrics{grid-template-columns:1fr 1fr 1fr}}
+@media(max-width:540px){.shell{padding:18px 13px 36px}.metrics{grid-template-columns:1fr}.row{grid-template-columns:1fr}.top{align-items:flex-start}.env{white-space:nowrap}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header class="top">
+  <div class="brand"><div class="mark">G</div><div><h1>Gateway Console</h1><p>Local development environment</p></div></div>
+  <span class="env">LOCAL · NOT LIVE PAYMENTS</span>
+</header>
+<section class="grid">
+  <article class="panel span-12">
+    <div class="toolbar"><div><h2>Connection & authentication</h2><div class="muted">Connect to this gateway using a merchant API key.</div></div><div class="status"><i id="apiDot" class="dot"></i><span id="apiStatus">Checking API…</span></div></div>
+    <div class="row">
+      <div class="field"><label for="baseUrl">Gateway URL</label><input id="baseUrl" value="" autocomplete="url"></div>
+      <div class="field"><label for="apiKey">Merchant API key</label><div class="keyline"><input id="apiKey" type="password" placeholder="Paste a development key" autocomplete="off" spellcheck="false"><button class="btn secondary" id="toggleKey" type="button">Show</button></div></div>
+    </div>
+    <p class="notice"><strong>Security:</strong> The key is held only in this page's memory. It is not saved to local storage, cookies, or the server. Clear it when you finish.</p>
+    <div class="actions"><button class="btn" id="connectBtn" type="button">Check connection</button><button class="btn secondary" id="clearKeyBtn" type="button">Clear key</button><span class="status"><i id="dbDot" class="dot"></i><span id="dbStatus">Database not checked</span></span></div>
+  </article>
+  <article class="panel span-12">
+    <h2>Gateway status</h2>
+    <div class="metrics">
+      <div class="metric"><small>API liveness</small><strong id="liveMetric">—</strong><span class="muted" id="liveDetail">Not checked</span></div>
+      <div class="metric"><small>Database readiness</small><strong id="readyMetric">—</strong><span class="muted" id="readyDetail">Not checked</span></div>
+      <div class="metric"><small>Merchant session</small><strong id="authMetric">Not connected</strong><span class="muted">API key stays in memory</span></div>
+    </div>
+  </article>
+  <article class="panel span-6">
+    <h2>Create payment intent</h2>
+    <p class="notice">Creates a payment record only. No card is charged and no money moves.</p>
+    <form id="createForm">
+      <div class="row">
+        <div class="field"><label for="amount">Amount</label><input id="amount" type="number" min="0.01" step="0.01" value="250.00" required></div>
+        <div class="field"><label for="currency">Currency</label><select id="currency"><option>AED</option><option>USD</option><option>NGN</option><option>GBP</option><option>EUR</option></select></div>
+      </div>
+      <div class="field"><label for="reference">Merchant reference</label><input id="reference" maxlength="128" placeholder="order-10001"></div>
+      <div class="field"><label for="description">Description</label><input id="description" maxlength="500" placeholder="Local dashboard test"></div>
+      <div class="field"><label for="metadata">Metadata (JSON)</label><textarea id="metadata">{ "source": "local-dashboard" }</textarea></div>
+      <div class="actions"><button class="btn" id="createBtn" type="submit">Create payment intent</button><button class="btn secondary" type="reset">Reset</button></div>
+    </form>
+    <div class="result"><pre id="createResult">New payment response will appear here.</pre></div>
+  </article>
+  <article class="panel span-6">
+    <h2>Retrieve payment intent</h2>
+    <p class="notice">Retrieval is scoped to the merchant associated with the API key.</p>
+    <form id="retrieveForm">
+      <div class="field"><label for="paymentId">Payment intent ID</label><input id="paymentId" placeholder="UUID returned after creation" required></div>
+      <div class="actions"><button class="btn" type="submit" id="retrieveBtn">Retrieve payment</button></div>
+    </form>
+    <div class="result"><pre id="retrieveResult">Payment details will appear here.</pre></div>
+  </article>
+</section>
+<footer class="foot">Gateway Console · Local development only · Never enter production credentials here</footer>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let apiKey = "";
+  const base = () => $("baseUrl").value.trim().replace(/\/+$/, "");
+  const show = (id, value) => { $(id).textContent = value; };
+  const output = (id, value) => { $(id).textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2); };
+  const setDot = (id, state) => { $(id).className = "dot" + (state === true ? " ok" : state === false ? " bad" : ""); };
+  const request = async (path, options = {}) => {
+    const headers = new Headers(options.headers || {});
+    if (apiKey) headers.set("Authorization", "Bearer " + apiKey);
+    return fetch(base() + path, { ...options, headers });
+  };
+  async function checkHealth() {
+    $("connectBtn").disabled = true;
+    try {
+      const [live, ready] = await Promise.all([
+        fetch(base() + "/health/live", { cache: "no-store" }),
+        fetch(base() + "/health/ready", { cache: "no-store" })
+      ]);
+      show("liveMetric", live.ok ? "ONLINE" : "ERROR");
+      show("liveDetail", "HTTP " + live.status);
+      show("readyMetric", ready.ok ? "READY" : "NOT READY");
+      show("readyDetail", "HTTP " + ready.status);
+      setDot("apiDot", live.ok);
+      setDot("dbDot", ready.ok);
+      show("apiStatus", live.ok ? "API reachable" : "API unavailable");
+      show("dbStatus", ready.ok ? "Database ready" : "Database unavailable");
+      return live.ok && ready.ok;
+    } catch (err) {
+      setDot("apiDot", false); setDot("dbDot", false);
+      show("apiStatus", "Cannot reach gateway");
+      show("dbStatus", "Readiness check failed");
+      show("liveMetric", "OFFLINE"); show("readyMetric", "UNKNOWN");
+      show("liveDetail", String(err)); show("readyDetail", "No response");
+      return false;
+    } finally { $("connectBtn").disabled = false; }
+  }
+  $("baseUrl").value = window.location.origin;
+  $("connectBtn").addEventListener("click", checkHealth);
+  $("toggleKey").addEventListener("click", () => {
+    const field = $("apiKey");
+    field.type = field.type === "password" ? "text" : "password";
+    show("toggleKey", field.type === "password" ? "Show" : "Hide");
+  });
+  $("apiKey").addEventListener("input", (event) => {
+    apiKey = event.target.value.trim();
+    show("authMetric", apiKey ? "Key entered" : "Not connected");
+  });
+  $("clearKeyBtn").addEventListener("click", () => {
+    apiKey = ""; $("apiKey").value = ""; $("apiKey").type = "password";
+    show("toggleKey", "Show"); show("authMetric", "Not connected");
+  });
+  $("createForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!apiKey) { output("createResult", "Enter a merchant API key first."); return; }
+    let metadata;
+    try { metadata = JSON.parse($("metadata").value || "{}"); }
+    catch { output("createResult", "Metadata must be valid JSON."); return; }
+    const amount = Number($("amount").value);
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isSafeInteger(Math.round(amount * 100))) {
+      output("createResult", "Enter a valid positive amount."); return;
+    }
+    const payload = {
+      amount_minor: Math.round(amount * 100),
+      currency: $("currency").value,
+      merchant_reference: $("reference").value.trim(),
+      description: $("description").value.trim(),
+      metadata
+    };
+    $("createBtn").disabled = true;
+    try {
+      const response = await request("/v1/payment-intents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Idempotency-Key": "dashboard-" + crypto.randomUUID() },
+        body: JSON.stringify(payload)
+      });
+      const body = await response.json();
+      output("createResult", { http_status: response.status, ...body });
+      if (response.ok && body.id) $("paymentId").value = body.id;
+    } catch (err) { output("createResult", "Request failed: " + err); }
+    finally { $("createBtn").disabled = false; }
+  });
+  $("retrieveForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!apiKey) { output("retrieveResult", "Enter a merchant API key first."); return; }
+    const id = $("paymentId").value.trim();
+    if (!/^[0-9a-fA-F-]{36}$/.test(id)) { output("retrieveResult", "Enter a valid payment intent UUID."); return; }
+    $("retrieveBtn").disabled = true;
+    try {
+      const response = await request("/v1/payment-intents/" + encodeURIComponent(id), { cache: "no-store" });
+      const body = await response.json();
+      output("retrieveResult", { http_status: response.status, ...body });
+    } catch (err) { output("retrieveResult", "Request failed: " + err); }
+    finally { $("retrieveBtn").disabled = false; }
+  });
+  checkHealth();
+})();
+</script>
+</body>
+</html>

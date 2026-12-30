@@ -17,6 +17,7 @@ type Server struct {
 func New(db *pgxpool.Pool, pepper string) http.Handler {
 	s := &Server{db: db, pepper: pepper}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", s.dashboard)
 	mux.HandleFunc("GET /health/live", s.live)
 	mux.HandleFunc("GET /health/ready", s.ready)
 	mux.Handle("POST /v1/payment-intents", s.authenticate(http.HandlerFunc(s.createPaymentIntent)))
